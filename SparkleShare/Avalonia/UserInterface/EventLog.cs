@@ -110,9 +110,6 @@ namespace SparkleShare.UserInterface
             };
             _spinner = new Spinner(22)
             {
-                Text = "Loading…",
-                FontSize = 16,
-                Opacity  = 0.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment   = VerticalAlignment.Center
             };
@@ -515,7 +512,7 @@ namespace SparkleShare.UserInterface
                 if (bmp == null) continue;
 
                 using var stream = new FileStream(file_path, FileMode.Create);
-                bmp.Save(stream);
+                bmp.Save(stream, PngBitmapEncoderOptions.Default);
             }
         }
 

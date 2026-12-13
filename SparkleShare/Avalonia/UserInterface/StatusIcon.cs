@@ -78,6 +78,12 @@ namespace SparkleShare.UserInterface
 
         public void ShowBalloon(string title, string subtext, string image_path)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                ShowFallbackNotification(title, subtext, image_path);
+                return;
+            }
+
             var manager = ManagerFactory.GetNotificationManager(new NativeNotificationOption
             {
                 AppName = "SparkleShare"

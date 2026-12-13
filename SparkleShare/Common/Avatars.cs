@@ -18,6 +18,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Net.Mime;
 using System.Net.Security;
@@ -80,7 +81,13 @@ namespace SparkleShare
                 using (HttpClient client = new HttpClient())
                 {
                     // Send a GET request to the specified URL
-                    HttpResponseMessage response = client.GetAsync(url).GetAwaiter().GetResult();
+                    using HttpResponseMessage response = client.GetAsync(url).GetAwaiter().GetResult();
+
+                    if (response.StatusCode == HttpStatusCode.NotFound)
+                    {
+                        skipped_avatars.Add(email);
+                        return null!;
+                    }
 
                     // Ensure the request was successful
                     response.EnsureSuccessStatusCode();
