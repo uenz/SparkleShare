@@ -36,7 +36,7 @@ namespace SparkleShare.UserInterface
         private ScrollViewer _scrollViewer = null!;
         private StackPanel _entriesPanel  = null!;
         private Panel      _spinnerPanel  = null!;
-        private TextBlock  _spinnerLabel  = null!;
+        private Spinner    _spinner       = null!;
 
         public EventLog()
         {
@@ -108,15 +108,12 @@ namespace SparkleShare.UserInterface
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment   = VerticalAlignment.Stretch
             };
-            _spinnerLabel = new TextBlock
+            _spinner = new Spinner(22)
             {
-                Text = "Loading…",
-                FontSize = 16,
-                Opacity  = 0.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment   = VerticalAlignment.Center
             };
-            _spinnerPanel.Children.Add(_spinnerLabel);
+            _spinnerPanel.Children.Add(_spinner);
 
             // Entries list
             _entriesPanel = new StackPanel { Margin = new Thickness(12), Spacing = 8 };
@@ -515,12 +512,13 @@ namespace SparkleShare.UserInterface
                 if (bmp == null) continue;
 
                 using var stream = new FileStream(file_path, FileMode.Create);
-                bmp.Save(stream);
+                bmp.Save(stream, PngBitmapEncoderOptions.Default);
             }
         }
 
-        private void ShowSpinner()  { _spinnerPanel.IsVisible = true;  _scrollViewer.IsVisible = false; }
-        private void ShowContent()  { _spinnerPanel.IsVisible = false; _scrollViewer.IsVisible = true;  }
+        // ?? Helpers ???????????????????????????????????????????????????????????
+        private void ShowSpinner()  { _spinnerPanel.IsVisible = true;  _scrollViewer.IsVisible = false; _spinner?.Start(); }
+        private void ShowContent()  { _spinner?.Stop(); _spinnerPanel.IsVisible = false; _scrollViewer.IsVisible = true;  }
 
         // Extract content of first <div class='cssClass'>...</div>
         private static string ExtractDivContent(string html, string css_class)

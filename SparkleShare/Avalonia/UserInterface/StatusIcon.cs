@@ -16,8 +16,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Avalonia.Controls;
-using Avalonia.Labs.Notifications;
+using NativeNotification;
+using NativeNotification.Interface;
 using Avalonia.Threading;
 using Sparkles;
 
@@ -74,8 +76,34 @@ namespace SparkleShare.UserInterface
             }
         }
 
-        public void ShowBalloon(string title, string message)
+        public void ShowBalloon(string title, string subtext, string image_path)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                ShowFallbackNotification(title, subtext, image_path);
+                return;
+            }
+
+            var manager = ManagerFactory.GetNotificationManager(new NativeNotificationOption
+            {
+                AppName = "SparkleShare"
+            });
+
+            var n = manager.Create();
+            n.Title = title;
+            n.Message = subtext;
+            if (!string.IsNullOrEmpty(image_path))
+            {
+                n.Image = new Uri(image_path, UriKind.Absolute);
+            }
+
+            n.Show(new NotificationDeliverOption
+            {
+                Duration = TimeSpan.FromSeconds(5)
+            });
+/*
+
+            //TODO: at the moment NativeNotificationManager does not support images
             Dispatcher.UIThread.Post(() =>
             {
                 try
@@ -85,39 +113,70 @@ namespace SparkleShare.UserInterface
                     {
                         var notification = manager.CreateNotification("sparkleshare");
                         notification!.Title = title;
-                        notification!.Message = message;
+                        notification!.Message = subtext;
                         notification!.Show();
                     }
                     else
                     {
-                        Logger.LogInfo("StatusIcon", $"Notification (no manager): {title} - {message}");
+                        Logger.LogInfo("StatusIcon", $"Notification manager unavailable, using fallback popup: {title}");
+                        ShowFallbackNotification(title, subtext, image_path);
                     }
                 }
                 catch (Exception ex)
                 {
                     Logger.LogInfo("StatusIcon", $"Failed to show notification: {title}", ex);
                 }
-            });
+            });*/
         }
 
-        public void ShowBalloon(string title, string subtext, string image_path)
+
+        private static void ShowFallbackNotification(string title, string message, string image_path)
         {
-            ShowBalloon(title, subtext); //TODO: at the moment NativeNotificationManager does not support images
+            if (OperatingSystem.IsMacOS())
+            {
+                try
+                {
+                    static string EscapeAppleScript(string value) =>
+                        value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
+
+                    var script = $"display notification \"{EscapeAppleScript(message)}\" with title \"{EscapeAppleScript(title)}\"";
+                    using var process = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "/usr/bin/osascript",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        ArgumentList = { "-e", script }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogInfo("StatusIcon", "Failed to show macOS notification fallback", ex);
+                }
+            }
+            else 
+            {
+                Logger.LogInfo("StatusIcon","Fallback notification manager not implemented");
+            }
         }
+
 
         private void CreateTrayIcon()
         {
             try
             {
-                Logger.LogInfo("StatusIcon", "Creating TrayIcon...");
+                Logger.LogInfo("StatusIcon", "Creating TrayIcon…");
                 trayIcon = new TrayIcon();
                 menu = new NativeMenu();
                 
                 trayIcon.Menu = menu;
-                trayIcon.IsVisible = true;
-                
+                MacOSProperties.SetIsTemplateIcon(trayIcon, true);
                 UpdateIcon(IconState.Idle);
                 UpdateMenu();
+
+                var application = Avalonia.Application.Current
+                    ?? throw new InvalidOperationException("Avalonia application is not initialized");
+                TrayIcon.SetIcons(application, new TrayIcons { trayIcon });
+                trayIcon.IsVisible = true;
                 
                 Logger.LogInfo("StatusIcon", "TrayIcon created successfully");
             }
@@ -163,10 +222,10 @@ namespace SparkleShare.UserInterface
 
             string tooltip = state switch
             {
-                IconState.Syncing => "Syncing...",
+                IconState.Syncing => "Syncing…",
                 IconState.Error => "Not everything synced",
-                IconState.SyncingUp => "Sending changes...",
-                IconState.SyncingDown => "Receiving changes...",
+                IconState.SyncingUp => "Sending changes…",
+                IconState.SyncingDown => "Receiving changes…",
                 _ => "Everything up to date"
             };
 
@@ -255,7 +314,7 @@ namespace SparkleShare.UserInterface
             var notify_item = new NativeMenuItem
             {
                 Header = GetNotificationMenuText(),
-                ToggleType = NativeMenuItemToggleType.CheckBox
+                ToggleType = MenuItemToggleType.CheckBox
             };
             
             // Set initial checked state
@@ -426,7 +485,7 @@ namespace SparkleShare.UserInterface
             // Quit - always visible, header shows sync state
             var quit_item = new NativeMenuItem
             {
-                Header = Controller.QuitItemEnabled ? "\u274C Exit" : "\u274C Exit (syncing...)"
+                Header = Controller.QuitItemEnabled ? "\u274C Exit" : "\u274C Exit (syncing…)"
             };
             quit_item.Click += (sender, e) =>
             {
@@ -449,7 +508,7 @@ namespace SparkleShare.UserInterface
                 if (item is NativeMenuItem menuItem &&
                     menuItem.Header?.ToString()?.Contains("Exit") == true)
                 {
-                    menuItem.Header = enabled ? "\u274C Exit" : "\u274C Exit (syncing...)";
+                    menuItem.Header = enabled ? "\u274C Exit" : "\u274C Exit (syncing…)";
                     break;
                 }
             }
